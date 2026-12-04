@@ -775,7 +775,7 @@ function buildClosed(s: OrderState, signal: AbortSignal): HTMLElement {
   const replaced = kept === "replaced" ? el("p", { class: "note" }, "What reached this invoice is kept as your balance.") : null
   return outcome({ tone, icon: "alert", title: CLOSED_TITLE, text, reference: inv.invoiceId,
     extra: [replaced, actionNote(s, reorders ? signal : null)], agreement: reorders ? agreement(s, "reorder") : null,
-    ...kept === "offer" ? balanceActions(s, newInvoiceButton(s, "", reorder)) : { action: closedAction(s, closed) } })
+    ...kept === "offer" ? balanceActions(s, methodOff(inv) ? orderAgainButton(s) : newInvoiceButton(s, "", reorder)) : { action: closedAction(s, closed) } })
 }
 
 function agreement({ ask, view, busy, reveal }: OrderState, focus: string): HTMLElement | null {
@@ -836,17 +836,19 @@ function closedWords(closed: Exclude<ClosedCase, "reversed">, inv: api.InvoiceVi
   }
 }
 
+function orderAgainButton(s: OrderState): HTMLButtonElement {
+  const again = setAction(btn("Order the name again", "", () => void orderAgain(s.record!)), s.busy === "reorder", s.hold !== null)
+  again.dataset.focus = "reorder"
+  return again
+}
+
 // a new invoice is a new order of this order's name code, which only the browser holding it can make
 function closedAction(s: OrderState, closed: ClosedCase): HTMLButtonElement {
   const record = s.record!
   if (record.replacedBy) return btn("Open the new invoice", "quiet", () => go(record.replacedBy!))
   if (codesOnly()) return codeAction()
   if (closed === "paid-late") return btn("Search a name", "quiet", () => go(searchLink("")))
-  if (closed === "cancelled" || methodOff(s.invoice!)) {
-    const again = setAction(btn("Order the name again", "", () => void orderAgain(record)), s.busy === "reorder", s.hold !== null)
-    again.dataset.focus = "reorder"
-    return again
-  }
+  if (closed === "cancelled" || methodOff(s.invoice!)) return orderAgainButton(s)
   return newInvoiceButton(s, closed === "received" && !record.cancelled ? "quiet" : "", reorder)
 }
 
