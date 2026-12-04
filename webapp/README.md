@@ -166,7 +166,7 @@ Until the full launch, names are registered only with prepaid codes. The page is
 
 ## Without card payments
 
-`GET /api/config` answers `names.cardPayments` false while the service sells no name by card: with `[names] card_payments = off`, or without `[stripe]`. Absent, as from a service before it, it counts as true; a config not read counts as false. The page reads it at load:
+`GET /api/config` answers `names.cardPayments` true with `[names] card_payments` on, its default, and `[stripe]` set, and false otherwise. Absent, as from a service before it, it counts as true, and so does a config not read. The page reads it at load:
 
 - Check your order and a waiting order's page offer Bitcoin and Monero, in that order;
 - a checkout whose method is Card, such as a cancelled card order ordered again, opens with Bitcoin, or with Monero while Bitcoin is unavailable;

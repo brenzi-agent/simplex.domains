@@ -89,7 +89,7 @@ export async function namesSite(): Promise<NamesSite> {
 
 export const loadedSite = (): NamesSite | null => site
 
-export const cardPaymentsOn = (): boolean => site?.cardPayments === true
+export const cardPaymentsOn = (): boolean => site?.cardPayments !== false
 
 export function readSite(): NamesSite {
   if (!site) throw new Error("the names deployment is unread")

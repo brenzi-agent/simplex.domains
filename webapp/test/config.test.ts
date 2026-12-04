@@ -69,10 +69,10 @@ describe("loadConfig", () => {
     await loadConfig()
     expect([pageMode(), codesOnly(), publishableKey()]).toEqual(["open", false, ""])
   })
-  it("offers card payments as the service answers them, and none before it is read", async () => {
+  it("offers card payments as the service answers them, and as before until it is read", async () => {
     vi.resetModules()
     const config = await import("../src/config.ts")
-    expect(config.cardPaymentsOn()).toBe(false)
+    expect(config.cardPaymentsOn()).toBe(true)
     serviceAnswering(200, { stripePublishableKey: "pk_test_load", names: { ...NAMES, cardPayments: false } })
     await config.loadConfig()
     expect(config.cardPaymentsOn()).toBe(false)
