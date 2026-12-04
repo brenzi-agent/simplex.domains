@@ -175,8 +175,8 @@ const taking = new Map<string, Promise<void>>()
 // in codes mode, as the service's [names] codes_only, names are registered only with prepaid codes
 interface SaleControl { start: number; presaleHours: number; saleOn: boolean; tokens: Record<string, string> }
 
-const control: { mode: Mode; chainDown: boolean; limitedUntil: number; invoiceError: string | null; findLimitedUntil: number; unsentUntil: number; unreadUntil: number; writeDelayMs: number; fetchDelays: Record<string, number>; rates: Record<Coin, bigint | null>; sale: SaleControl | null } =
-  { mode: "open", chainDown: false, limitedUntil: 0, invoiceError: null, findLimitedUntil: 0, unsentUntil: 0, unreadUntil: 0, writeDelayMs: 0, fetchDelays: {}, rates: { btc: null, xmr: null }, sale: null }
+const control: { mode: Mode; cardPayments: boolean; chainDown: boolean; limitedUntil: number; invoiceError: string | null; findLimitedUntil: number; unsentUntil: number; unreadUntil: number; writeDelayMs: number; fetchDelays: Record<string, number>; rates: Record<Coin, bigint | null>; sale: SaleControl | null } =
+  { mode: "open", cardPayments: true, chainDown: false, limitedUntil: 0, invoiceError: null, findLimitedUntil: 0, unsentUntil: 0, unreadUntil: 0, writeDelayMs: 0, fetchDelays: {}, rates: { btc: null, xmr: null }, sale: null }
 
 const sendTx: typeof send = (...args) => Date.now() < control.unsentUntil ? Promise.reject(new NotSent()) : send(...args)
 
@@ -762,6 +762,7 @@ async function invoiceOrder(order: OrderBody, method: Method, body: Record<strin
   const price = await chainPrice(order.length, YEARS)
   if (body.price !== price) throw new HttpError(409, "catalog_changed", { price })
   const rv = await orderReveal({ ...order, disputeDays: DISPUTE_DAYS[method] }, body.reveal)
+  if (method === "card" && !control.cardPayments) throw new HttpError(503, "provider_unavailable")
   if (gate === "waits" || (control.sale && waitingOrders().length > 0)) {
     const waiting = newRegistration(order, { years: YEARS, paid: price, method, prepaidCode: null, phase: "waiting", orderHash, tester }, rv)
     return { registrationId: waiting.id }
@@ -776,6 +777,7 @@ async function rechooseWaiting(reg: Registration, order: OrderBody, method: Meth
   const price = await chainPrice(order.length, YEARS)
   if (body.price !== price) throw new HttpError(409, "catalog_changed", { price })
   const rv = await orderReveal({ ...order, disputeDays: DISPUTE_DAYS[method] }, body.reveal)
+  if (method === "card" && !control.cardPayments) throw new HttpError(503, "provider_unavailable")
   Object.assign(reg, order, rv, { method, paid: price, orderHash, disputeDays: DISPUTE_DAYS[method] })
   changed(reg)
   return { registrationId: reg.id }
@@ -789,7 +791,7 @@ function queuePass(): void {
   if (!sale) return
   const open = saleOpenNow(sale)
   const testers = Object.values(sale.tokens)
-  const turn = waitingOrders().filter((r) => open || (r.tester !== null && testers.includes(r.tester.name) && nowSeconds() >= r.tester.opensAt)).slice(0, QUEUE_AT_ONCE)
+  const turn = waitingOrders().filter((r) => (r.method !== "card" || control.cardPayments) && (open || (r.tester !== null && testers.includes(r.tester.name) && nowSeconds() >= r.tester.opensAt))).slice(0, QUEUE_AT_ONCE)
   for (const reg of turn) {
     reg.phase = "unpaid"
     if (held(reg.labelHash, reg)) reg.waitClosed = "cancelled"
@@ -1758,9 +1760,15 @@ export function controlMode(body: Record<string, unknown>): Record<string, unkno
 
 export const modeNow = () => ({ mode: control.mode })
 
+export function controlCardPayments(body: Record<string, unknown>): Record<string, unknown> {
+  if (typeof body.on !== "boolean") throw badRequest()
+  control.cardPayments = body.on
+  return { on: control.cardPayments }
+}
+
 export const siteConfig = (): { stripePublishableKey: null; names: NamesSite } => ({
   stripePublishableKey: null,
-  names: { codesOnly: control.mode === "codes", chainId: deployment.chainId, resolver: deployment.resolver, sponsor: deployment.sponsor, tld: deployment.tld, termStart: TERM_START_S,
+  names: { codesOnly: control.mode === "codes", cardPayments: control.cardPayments, chainId: deployment.chainId, resolver: deployment.resolver, sponsor: deployment.sponsor, tld: deployment.tld, termStart: TERM_START_S,
     ...(control.sale ? { sale: saleView(control.sale) } : {}) },
 })
 

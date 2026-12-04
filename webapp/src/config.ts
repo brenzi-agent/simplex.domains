@@ -16,9 +16,12 @@ export interface Sale {
 
 export interface NamesSite extends ChainInfo {
   codesOnly: boolean
+  cardPayments: boolean
   termStart: number
   sale?: Sale
 }
+
+type ServedNamesSite = Omit<NamesSite, "cardPayments"> & { cardPayments?: boolean }
 
 export interface SiteConfig { stripePublishableKey: string; names: NamesSite | null }
 
@@ -26,15 +29,16 @@ const isText = (v: unknown) => typeof v === "string"
 const isSeconds = (v: unknown) => Number.isInteger(v) && (v as number) >= 0
 const isSale = (v: unknown): v is Sale => typeof v === "object" && v !== null && isSeconds((v as Sale).presaleAt) && isSeconds((v as Sale).opensAt)
   && typeof (v as Sale).open === "boolean" && isSeconds((v as Sale).waiting)
-const isNamesSite = (v: unknown): v is NamesSite => typeof v === "object" && v !== null && typeof (v as NamesSite).codesOnly === "boolean"
+const isNamesSite = (v: unknown): v is ServedNamesSite => typeof v === "object" && v !== null && typeof (v as NamesSite).codesOnly === "boolean"
   && isSeconds((v as NamesSite).chainId) && isText((v as NamesSite).resolver) && isText((v as NamesSite).sponsor) && isText((v as NamesSite).tld) && isSeconds((v as NamesSite).termStart)
   && ((v as NamesSite).sale === undefined || isSale((v as NamesSite).sale))
+  && ((v as ServedNamesSite).cardPayments === undefined || typeof (v as ServedNamesSite).cardPayments === "boolean")
 
 export function configOf(body: unknown): SiteConfig | null {
   if (typeof body !== "object" || body === null || !("stripePublishableKey" in body) || !("names" in body)) return null
   const { stripePublishableKey, names } = body as Record<string, unknown>
   if (names !== null && !isNamesSite(names)) return null
-  return { stripePublishableKey: typeof stripePublishableKey === "string" ? stripePublishableKey.trim() : "", names }
+  return { stripePublishableKey: typeof stripePublishableKey === "string" ? stripePublishableKey.trim() : "", names: names && { ...names, cardPayments: names.cardPayments ?? true } }
 }
 
 export async function readConfig(init?: RequestInit): Promise<SiteConfig | null> {
@@ -84,6 +88,8 @@ export async function namesSite(): Promise<NamesSite> {
 }
 
 export const loadedSite = (): NamesSite | null => site
+
+export const cardPaymentsOn = (): boolean => site?.cardPayments === true
 
 export function readSite(): NamesSite {
   if (!site) throw new Error("the names deployment is unread")

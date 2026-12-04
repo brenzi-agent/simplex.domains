@@ -1,6 +1,6 @@
 // An order's page (?order=<invoice>) or a code registration's (?registration=<id>): payment, registration, and every ending.
 import * as api from "../api.ts"
-import { loadedSite, namesSite, readSite, saleOf } from "../config.ts"
+import { cardPaymentsOn, loadedSite, namesSite, readSite, saleOf } from "../config.ts"
 import { alertBox, announce, btn, codeDisplay, copyButton, el, gradName, icon, type Kid, link, nameCodeQr, nameText, refill, setAction, type Tone, waitOut } from "../dom.ts"
 import * as flow from "../flow.ts"
 import { bonusDays, bonusHint, clock, dateOf, dollars, freeDays, methodName, SEP, termEnd, timeOf } from "../format.ts"
@@ -10,7 +10,7 @@ import {
   closedBalance, type ClosedCase, closedCase, coinOf, costOf, failedAlert, failedLead, finished, supportCase, type SupportCase, initialState, type Note, type OrderEvent, type OrderKind,
   type OrderState, readToSign, reduce, refusalsOf, RETRY_MS, retryDue, REVEAL_ATTEMPTS, revealDue, revealKey, screenOf, stalledAt, unpaidOrClosed, unreadDelay, wakeAt, askAgainDue, termsAskedAgain, termsToAgree,
 } from "../screens/order.ts"
-import { METHODS } from "../screens/checkout.ts"
+import { offeredMethods } from "../screens/checkout.ts"
 import { LIMITED_LEAD } from "../screens/hold.ts"
 import { termsToSign, ticked } from "../screens/terms.ts"
 import { CODES_ONLY, codesOnly } from "../mode.ts"
@@ -380,20 +380,21 @@ export function orderCardOf(o: CardOrder): HTMLElement {
       o.hint === null ? null : el("p", { class: "hint" }, o.hint)))
 }
 
-export function methodRadios(chosen: api.Method, unavailable: api.Method | undefined, disabled: boolean, choose: (m: api.Method) => void): HTMLElement {
+export function methodRadios(offered: api.Method[], chosen: api.Method, unavailable: api.Method | undefined, disabled: boolean, choose: (m: api.Method) => void): HTMLElement {
   // one Tab stop for the group, as a radio group has; arrows move between the methods open to choose
+  const open = offered.filter((other) => other !== unavailable)
+  const stop = offered.includes(chosen) ? chosen : open[0]
   const keyed = (e: KeyboardEvent, m: api.Method) => {
-    const open = METHODS.filter((other) => other !== unavailable)
     const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0
     if (e.key === "Enter" || e.key === " ") choose(m)
     else if (by) choose(open[(open.indexOf(m) + by + open.length) % open.length])
     else return
     e.preventDefault()
   }
-  const radios = METHODS.map((m) => {
+  const radios = offered.map((m) => {
     const [on, off] = [m === chosen, m === unavailable]
     return el("div", { class: "method", role: "radio", "data-method": m, "data-focus": `method-${m}`, "aria-checked": String(on), "aria-disabled": off || disabled ? "true" : undefined,
-      tabindex: on ? "0" : "-1", onclick: () => choose(m), onkeydown: (e: Event) => keyed(e as KeyboardEvent, m) },
+      tabindex: m === stop ? "0" : "-1", onclick: () => choose(m), onkeydown: (e: Event) => keyed(e as KeyboardEvent, m) },
     methodMark(m), el("b", {}, methodName(m)))
   })
   return el("div", { class: "methods", role: "radiogroup", "aria-label": "Pay with" }, ...radios)
@@ -425,7 +426,7 @@ function buildWaiting(s: OrderState, signal: AbortSignal): HTMLElement {
     el("div", { class: "review" },
       orderCardOf({ label: record.label, tld: readSite().tld, community: s.view!.community, links: record, years: api.termYears(s.view!.community, s.view!.years), termStart: readSite().termStart,
         total: dollars(s.view!.price), hint: null }),
-      method && el("section", { class: "pay-with" }, methodRadios(method, undefined, disabled, choose)),
+      method && el("section", { class: "pay-with" }, methodRadios(offeredMethods(cardPaymentsOn()), method, undefined, disabled, choose)),
       el("div", { class: "queue" }, el("p", { class: "queue-place" }, phase.type === "waiting" ? `Your order: ${phase.place} of ${phase.waiting}` : "The invoice is being prepared"), el("p", {}, ...parts),
         el("p", { class: "lead" }, "Please keep this page open, the invoice will be shown here."))),
     actionNote(s, signal),

@@ -47,9 +47,10 @@ describe.skipIf(!DIR)("the names page reads the service's recorded answers", () 
     return reduce(searching, { type: "answered", seq: searching.seq, label: LABEL, answer, mine: false, now: 0 }).answer
   }
 
-  it("reads the deployment, open and codes-only", () => {
-    expect(configOf(fixture("config").body)?.names?.codesOnly).toBe(false)
-    expect(configOf(fixture("config-codes-only").body)?.names?.codesOnly).toBe(true)
+  it("reads the deployment, open, codes-only and without card payments", () => {
+    expect(configOf(fixture("config").body)?.names).toMatchObject({ codesOnly: false, cardPayments: true })
+    expect(configOf(fixture("config-codes-only").body)?.names).toMatchObject({ codesOnly: true, cardPayments: false })
+    expect(configOf(fixture("config-card-payments-off").body)?.names).toMatchObject({ codesOnly: false, cardPayments: false })
   })
 
   it.each([

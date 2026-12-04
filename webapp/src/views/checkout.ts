@@ -1,7 +1,7 @@
 // The checkout's steps: the links the name opens, its name code, a community name's community terms, and Check your order
 // with how it pays, and Pay.
 import * as api from "../api.ts"
-import { refreshSale } from "../config.ts"
+import { cardPaymentsOn, refreshSale } from "../config.ts"
 import { alertBox, announce, btn, codeDisplay, el, line, link, nameText, setAction } from "../dom.ts"
 import * as flow from "../flow.ts"
 import { dollars, methodName } from "../format.ts"
@@ -9,7 +9,7 @@ import type { Method } from "../icons.ts"
 import type { LinkKind } from "../names.ts"
 import { RETRY_MS } from "../screens/order.ts"
 import {
-  awaitsCode, changeOf, codeEntry, type CheckoutEvent, type CheckoutKind, type CheckoutState, initialState, reduce, screenOf, stepFor, type WaitingOrder,
+  awaitsCode, changeOf, codeEntry, type CheckoutEvent, type CheckoutKind, type CheckoutState, initialState, offeredMethod, offeredMethods, reduce, screenOf, stepFor, type WaitingOrder,
 } from "../screens/checkout.ts"
 import { CODES_ONLY, codesOnly } from "../mode.ts"
 import { type CheckoutStep, checkoutUrl, CODE_URL, NAMES_URL, SEARCH_URL } from "../screens/routes.ts"
@@ -54,7 +54,7 @@ export function checkoutPage(asked: CheckoutStep): void {
   if (!stored) return redirect(SEARCH_URL)
   const step = stepFor(stored, asked)
   if (step !== asked) return redirect(checkoutUrl(step))
-  session.setCheckout({ ...stored, step, ownerCode: stored.ownerCode ?? (step === "code" ? flow.newOwnerCode() : null) })
+  session.setCheckout({ ...stored, step, ownerCode: stored.ownerCode ?? (step === "code" ? flow.newOwnerCode() : null), method: offeredMethod(stored, cardPaymentsOn()) })
   const c = session.checkout()!
   // a name code that already has an order, as one ordered again, is no pending code
   if (c.ownerCode && !store.orders().some((o) => o.ownerCode === c.ownerCode)) store.addPending({ ownerCode: c.ownerCode, label: c.label, tld: c.chain.tld, createdAt: new Date().toISOString() })
@@ -181,7 +181,7 @@ function methodsBlock({ checkout: c, openOrder: order, sending }: CheckoutState)
     order ? el("p", { class: "note other-order" }, "Another order is open. ",
       el("a", { class: "nowrap", href: store.invoiceUrl(order.invoiceId) }, "Open that order")) : null,
     c.unavailable ? line("warn", "alert", `${methodName(c.unavailable)} is unavailable right now. Please choose another way to pay.`) : null,
-    methodRadios(c.method, c.unavailable, sending, chooseMethod))
+    methodRadios(offeredMethods(cardPaymentsOn()), c.method, c.unavailable, sending, chooseMethod))
 }
 
 const HAVE_CODE = "have-code"

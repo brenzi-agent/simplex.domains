@@ -6,7 +6,7 @@ import { publishableKey, setPublishableKey } from "../src/stripe.ts"
 
 const INDEX = readFileSync(new URL("../index.html", import.meta.url), "utf8")
 
-const NAMES = { codesOnly: false, chainId: 31337, resolver: "0x8A791620dd6260079BF849Dc5567aDC3F2FdC318", sponsor: "0x0B306BF915C4d645ff596e518fAf3F9669b97016", tld: "simplex", termStart: 1798761600 }
+const NAMES = { codesOnly: false, cardPayments: true, chainId: 31337, resolver: "0x8A791620dd6260079BF849Dc5567aDC3F2FdC318", sponsor: "0x0B306BF915C4d645ff596e518fAf3F9669b97016", tld: "simplex", termStart: 1798761600 }
 
 // a service answering GET /api/config with this status and body, or a network that fails
 function serviceAnswering(status: number, body: unknown): ReturnType<typeof vi.fn> {
@@ -32,9 +32,15 @@ describe("configOf", () => {
     expect(configOf("<!doctype html>")).toBeNull()
     expect(configOf({ type: "not_found" })).toBeNull()
     expect(configOf({ stripePublishableKey: null })).toBeNull()
-    for (const change of [{ codesOnly: "no" }, { chainId: -1 }, { chainId: "1" }, { resolver: 1 }, { sponsor: null }, { tld: undefined }, { termStart: 1.5 }]) {
+    for (const change of [{ codesOnly: "no" }, { cardPayments: "off" }, { cardPayments: null }, { chainId: -1 }, { chainId: "1" }, { resolver: 1 }, { sponsor: null }, { tld: undefined }, { termStart: 1.5 }]) {
       expect(configOf({ stripePublishableKey: null, names: { ...NAMES, ...change } }), JSON.stringify(change)).toBeNull()
     }
+  })
+  it("reads card payments off, and on from a service that does not answer them", () => {
+    expect(configOf({ stripePublishableKey: "pk_test_x", names: { ...NAMES, cardPayments: false } })?.names?.cardPayments).toBe(false)
+    const older: Record<string, unknown> = { ...NAMES }
+    delete older.cardPayments
+    expect(configOf({ stripePublishableKey: null, names: older })?.names).toEqual(NAMES)
   })
 })
 
@@ -62,6 +68,17 @@ describe("loadConfig", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch") }))
     await loadConfig()
     expect([pageMode(), codesOnly(), publishableKey()]).toEqual(["open", false, ""])
+  })
+  it("offers card payments as the service answers them, and none before it is read", async () => {
+    vi.resetModules()
+    const config = await import("../src/config.ts")
+    expect(config.cardPaymentsOn()).toBe(false)
+    serviceAnswering(200, { stripePublishableKey: "pk_test_load", names: { ...NAMES, cardPayments: false } })
+    await config.loadConfig()
+    expect(config.cardPaymentsOn()).toBe(false)
+    serviceAnswering(200, { stripePublishableKey: "pk_test_load", names: NAMES })
+    await config.loadConfig()
+    expect(config.cardPaymentsOn()).toBe(true)
   })
 })
 

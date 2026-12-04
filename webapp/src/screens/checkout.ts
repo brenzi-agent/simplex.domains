@@ -102,6 +102,11 @@ export function reduce(s: CheckoutState, e: CheckoutEvent): CheckoutState {
 
 export const METHODS: Method[] = ["card", "btc", "xmr"]
 
+export const offeredMethods = (cardPayments: boolean): Method[] => cardPayments ? METHODS : METHODS.filter((m) => m !== "card")
+
+export const offeredMethod = (c: Pick<Checkout, "method" | "unavailable">, cardPayments: boolean): Method =>
+  c.method !== "card" || cardPayments ? c.method : c.unavailable === "btc" ? "xmr" : "btc"
+
 // The review's code field, once opened, or the link that opens it, offered where the order is paid: not where the name
 // is registered for free with the tab's code, which the header takes off, nor for a name selected for a taken order. In
 // codes-only mode a name is registered only with a code, so the field is open whenever no code applies.
