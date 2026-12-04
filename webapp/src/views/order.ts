@@ -759,6 +759,7 @@ const codeAction = () => btn("Register with code", "", () => go(CODE_URL))
 const CODES_ONLY_NOTE: Note = { tone: "warn", icon: "key", title: CODES_ONLY_TITLE, text: `${CODES_ONLY_LINE} `, link: { text: "Enter a code", href: CODE_URL, after: "." } }
 
 const CLOSED_TITLE = "Invoice closed"
+const methodOff = (invoice: api.InvoiceView) => !offeredMethods(cardPaymentsOn()).includes(coinOf(invoice) ?? "card")
 const partlyPaid = (invoice: api.InvoiceView) => Number(invoice.cryptoAmountPaid ?? "0") > 0
 
 function buildClosed(s: OrderState, signal: AbortSignal): HTMLElement {
@@ -769,7 +770,7 @@ function buildClosed(s: OrderState, signal: AbortSignal): HTMLElement {
   const [tone, text] = closedWords(closed, inv, s.view!)
   const kept = closedBalance(s)
   // only a new invoice is held for the tab's wait
-  const reorders = !codesOnly() && (kept === "offer" || ((closed === "received" || closed === "expired") && !s.record!.replacedBy))
+  const reorders = !codesOnly() && !methodOff(inv) && (kept === "offer" || ((closed === "received" || closed === "expired") && !s.record!.replacedBy))
   holdEnds(signal)(s.hold !== null)
   const replaced = kept === "replaced" ? el("p", { class: "note" }, "What reached this invoice is kept as your balance.") : null
   return outcome({ tone, icon: "alert", title: CLOSED_TITLE, text, reference: inv.invoiceId,
@@ -841,7 +842,7 @@ function closedAction(s: OrderState, closed: ClosedCase): HTMLButtonElement {
   if (record.replacedBy) return btn("Open the new invoice", "quiet", () => go(record.replacedBy!))
   if (codesOnly()) return codeAction()
   if (closed === "paid-late") return btn("Search a name", "quiet", () => go(searchLink("")))
-  if (closed === "cancelled") {
+  if (closed === "cancelled" || methodOff(s.invoice!)) {
     const again = setAction(btn("Order the name again", "", () => void orderAgain(record)), s.busy === "reorder", s.hold !== null)
     again.dataset.focus = "reorder"
     return again
@@ -1002,7 +1003,7 @@ function buildPriceChanged({ record, invoice, price }: OrderState): HTMLElement 
     action: btn("Search again", "", () => go(searchLink(label))), reference: invoice!.invoiceId })
 }
 
-async function newInvoice(invoice: api.InvoiceView, record: store.OrderRecord | undefined, gen: number, signer: api.Signer, method: api.Method = invoice.cryptoCurrency ?? offeredChoice({ method: "card" }, cardPaymentsOn())): Promise<void> {
+async function newInvoice(invoice: api.InvoiceView, record: store.OrderRecord | undefined, gen: number, signer: api.Signer, method: api.Method = invoice.cryptoCurrency ?? "card"): Promise<void> {
   if (!isOpen(gen) || !record) return
   try {
     // the invoice as it is now: one still open, or paid into a registration, is the order; one paid after it closed

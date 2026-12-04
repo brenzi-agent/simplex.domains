@@ -172,7 +172,7 @@ Until the full launch, names are registered only with prepaid codes. The page is
 - a checkout whose method is Card, such as a cancelled card order ordered again, opens with Bitcoin, or with Monero while Bitcoin is unavailable;
 - a page loaded while card payments were on still offers Card, and the service refuses its card order with `503 provider_unavailable`: Check your order then says that Card is unavailable and chooses Bitcoin;
 - the page of a card order that waits in the queue, loaded after the switch, says that Card is unavailable in place of the order's place; Bitcoin or Monero chosen there puts it back in its place;
-- the page of a card invoice made while card payments were on asks for a Bitcoin invoice where it asked for a new card one.
+- the page of a closed card invoice made while card payments were on offers Order the name again, which opens Check your order, in place of a new card invoice; the page of a card form that did not load asks for a Bitcoin invoice.
 
 ## Presale
 
