@@ -419,6 +419,7 @@ function buildWaiting(s: OrderState, signal: AbortSignal): HTMLElement {
   signal.addEventListener("abort", () => clearInterval(timer), { once: true })
   const record = s.record!
   const method = s.view!.payment.type === "invoice" ? s.view!.payment.method : null
+  const passedOver = method !== null && !offeredMethods(cardPaymentsOn()).includes(method)
   const disabled = phase.type !== "waiting" || s.busy !== null || s.hold !== null
   const choose = (m: api.Method) => {
     if (disabled || m === method) return
@@ -430,9 +431,9 @@ function buildWaiting(s: OrderState, signal: AbortSignal): HTMLElement {
       orderCardOf({ label: record.label, tld: readSite().tld, community: s.view!.community, links: record, years: api.termYears(s.view!.community, s.view!.years), termStart: readSite().termStart,
         total: dollars(s.view!.price), hint: null }),
       method && el("section", { class: "pay-with" },
-        method === "card" && !cardPaymentsOn() ? line("warn", "alert", methodUnavailable(method)) : null,
+        passedOver ? line("warn", "alert", methodUnavailable(method)) : null,
         methodRadios(method, undefined, disabled, choose)),
-      el("div", { class: "queue" }, el("p", { class: "queue-place" }, phase.type === "waiting" ? `Your order: ${phase.place} of ${phase.waiting}` : "The invoice is being prepared"), el("p", {}, ...parts),
+      passedOver ? null : el("div", { class: "queue" }, el("p", { class: "queue-place" }, phase.type === "waiting" ? `Your order: ${phase.place} of ${phase.waiting}` : "The invoice is being prepared"), el("p", {}, ...parts),
         el("p", { class: "lead" }, "Please keep this page open, the invoice will be shown here."))),
     actionNote(s, signal),
     referenceLine(s.view!.id))
@@ -904,7 +905,7 @@ function cardAction(s: OrderState, formFailed: boolean): HTMLButtonElement | nul
   return s.invoice!.amountPaid ? null : btn("Enter the card again", "", enterCardAgain)
 }
 
-async function reorderAfterCancel(method: api.Method = "card"): Promise<void> {
+async function reorderAfterCancel(method: api.Method = offeredChoice({ method: "card" }, cardPaymentsOn())): Promise<void> {
   if (state.busy || state.hold || unagreed(state)) return
   const gen = opened
   const signer = heldSigner()
@@ -1001,7 +1002,7 @@ function buildPriceChanged({ record, invoice, price }: OrderState): HTMLElement 
     action: btn("Search again", "", () => go(searchLink(label))), reference: invoice!.invoiceId })
 }
 
-async function newInvoice(invoice: api.InvoiceView, record: store.OrderRecord | undefined, gen: number, signer: api.Signer, method: api.Method = invoice.cryptoCurrency ?? "card"): Promise<void> {
+async function newInvoice(invoice: api.InvoiceView, record: store.OrderRecord | undefined, gen: number, signer: api.Signer, method: api.Method = invoice.cryptoCurrency ?? offeredChoice({ method: "card" }, cardPaymentsOn())): Promise<void> {
   if (!isOpen(gen) || !record) return
   try {
     // the invoice as it is now: one still open, or paid into a registration, is the order; one paid after it closed

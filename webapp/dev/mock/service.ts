@@ -751,9 +751,12 @@ function saleGate(tester: Registration["tester"]): "invoiceable" | "waits" | "re
 async function invoiceOrder(order: OrderBody, method: Method, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const orderHash = orderHashOf("invoice", order, [method, body.price])
   const waitingOwn = [...registrations.values()].find((r) => r.phase === "waiting" && r.owner === order.owner && r.labelHash === order.labelHash && r.orderHash !== orderHash)
+  const unserved = method === "card" && !control.cardPayments
+  if (waitingOwn && unserved) throw new HttpError(503, "provider_unavailable")
   if (waitingOwn) return rechooseWaiting(waitingOwn, order, method, body, orderHash)
   const resent = existingOrder(order, orderHash)
   if (resent) return resent.invoiceId ? invoiceView(invoices.get(resent.invoiceId)!) : { registrationId: resent.id }
+  if (unserved) throw new HttpError(503, "provider_unavailable")
   const name = testerOf(body.testingToken)
   const tester = name === null ? null : { name, opensAt: Number.isInteger(body.testingOpensAt) ? body.testingOpensAt as number : nowSeconds() }
   const gate = saleGate(tester)
@@ -764,7 +767,6 @@ async function invoiceOrder(order: OrderBody, method: Method, body: Record<strin
   const price = await chainPrice(order.length, YEARS)
   if (body.price !== price) throw new HttpError(409, "catalog_changed", { price })
   const rv = await orderReveal({ ...order, disputeDays: DISPUTE_DAYS[method] }, body.reveal)
-  if (method === "card" && !control.cardPayments) throw new HttpError(503, "provider_unavailable")
   if (gate === "waits" || (control.sale && queuedOrders().length > 0)) {
     const waiting = newRegistration(order, { years: YEARS, paid: price, method, prepaidCode: null, phase: "waiting", orderHash, tester }, rv)
     return { registrationId: waiting.id }
@@ -779,7 +781,6 @@ async function rechooseWaiting(reg: Registration, order: OrderBody, method: Meth
   const price = await chainPrice(order.length, YEARS)
   if (body.price !== price) throw new HttpError(409, "catalog_changed", { price })
   const rv = await orderReveal({ ...order, disputeDays: DISPUTE_DAYS[method] }, body.reveal)
-  if (method === "card" && !control.cardPayments) throw new HttpError(503, "provider_unavailable")
   Object.assign(reg, order, rv, { method, paid: price, orderHash, disputeDays: DISPUTE_DAYS[method] })
   changed(reg)
   return { registrationId: reg.id }

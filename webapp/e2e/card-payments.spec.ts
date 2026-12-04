@@ -42,7 +42,7 @@ test("a card order from a page loaded while card payments were on is refused, an
   await expect(onStep(page).getByRole("heading", { name: "Pay with Bitcoin" })).toBeVisible()
 })
 
-test("a card order waiting as card payments go off says that Card is unavailable, and keeps its place paid with Bitcoin", async ({ page, request }) => {
+test("a card order waiting as card payments go off says that Card is unavailable in place of its place, which Bitcoin chosen brings back", async ({ page, request }) => {
   await control(request, "sale", { start: await mockNow(request) + 3600, presaleHours: 24, saleOn: true, tokens: {} })
   await search(page, uniqueLabel("cardq"))
   await toReview(page)
@@ -54,6 +54,7 @@ test("a card order waiting as card payments go off says that Card is unavailable
   await control(request, "card-payments", { on: false })
   await page.reload()
   await expect(onStep(page).getByText(UNAVAILABLE)).toBeVisible()
+  await expect(onStep(page).getByText(/^Your order: \d+ of \d+$/)).toHaveCount(0)
   await expect(methods(page)).toHaveText(["Bitcoin", "Monero"])
   await onStep(page).getByRole("radio", { name: "Bitcoin" }).click()
   await expect(onStep(page).getByRole("radio", { name: "Bitcoin" })).toBeChecked()
