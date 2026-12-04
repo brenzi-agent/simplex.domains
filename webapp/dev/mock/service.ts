@@ -481,13 +481,15 @@ function monthAfter(seconds: number): number {
 const closedOf = (reg: Registration) => reg.invoiceId === null ? reg.waitClosed : invoices.get(reg.invoiceId)!.closedBy
 
 const waitingOrders = () => [...registrations.values()].filter((r) => r.phase === "waiting")
+const queuedOrders = () => waitingOrders().filter((r) => r.method !== "card" || control.cardPayments)
 
 async function phaseView(reg: Registration): Promise<Record<string, unknown>> {
   const closedBy = closedOf(reg)
   switch (reg.phase) {
     case "waiting": {
-      const queue = waitingOrders()
-      return { type: "waiting", place: queue.indexOf(reg) + 1, waiting: queue.length }
+      const all = waitingOrders()
+      const others = queuedOrders().filter((o) => o !== reg)
+      return { type: "waiting", place: others.filter((o) => all.indexOf(o) < all.indexOf(reg)).length + 1, waiting: others.length + 1 }
     }
     case "unpaid": return closedBy ? { type: "closed", closedBy } : { type: "unpaid" }
     case "committed": return { type: "committed", revealAfter: reg.revealAfter, revealBefore: reg.revealBefore,
@@ -763,7 +765,7 @@ async function invoiceOrder(order: OrderBody, method: Method, body: Record<strin
   if (body.price !== price) throw new HttpError(409, "catalog_changed", { price })
   const rv = await orderReveal({ ...order, disputeDays: DISPUTE_DAYS[method] }, body.reveal)
   if (method === "card" && !control.cardPayments) throw new HttpError(503, "provider_unavailable")
-  if (gate === "waits" || (control.sale && waitingOrders().length > 0)) {
+  if (gate === "waits" || (control.sale && queuedOrders().length > 0)) {
     const waiting = newRegistration(order, { years: YEARS, paid: price, method, prepaidCode: null, phase: "waiting", orderHash, tester }, rv)
     return { registrationId: waiting.id }
   }
@@ -791,7 +793,7 @@ function queuePass(): void {
   if (!sale) return
   const open = saleOpenNow(sale)
   const testers = Object.values(sale.tokens)
-  const turn = waitingOrders().filter((r) => (r.method !== "card" || control.cardPayments) && (open || (r.tester !== null && testers.includes(r.tester.name) && nowSeconds() >= r.tester.opensAt))).slice(0, QUEUE_AT_ONCE)
+  const turn = queuedOrders().filter((r) => open || (r.tester !== null && testers.includes(r.tester.name) && nowSeconds() >= r.tester.opensAt)).slice(0, QUEUE_AT_ONCE)
   for (const reg of turn) {
     reg.phase = "unpaid"
     if (held(reg.labelHash, reg)) reg.waitClosed = "cancelled"
@@ -826,7 +828,7 @@ export function controlWaitingClosed(body: Record<string, unknown>): Record<stri
 }
 
 const saleView = (sale: SaleControl) =>
-  ({ presaleAt: sale.start - sale.presaleHours * 3600, opensAt: sale.start, open: saleOpenNow(sale), waiting: waitingOrders().length })
+  ({ presaleAt: sale.start - sale.presaleHours * 3600, opensAt: sale.start, open: saleOpenNow(sale), waiting: queuedOrders().length })
 
 function openInvoice(reg: Registration, method: Method, amount: number): Invoice {
   const inv: Invoice = {

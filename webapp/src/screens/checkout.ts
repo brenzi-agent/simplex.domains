@@ -104,8 +104,10 @@ const METHODS: Method[] = ["card", "btc", "xmr"]
 
 export const offeredMethods = (cardPayments: boolean): Method[] => cardPayments ? METHODS : METHODS.filter((m) => m !== "card")
 
-export const offeredMethod = (c: Pick<Checkout, "method" | "unavailable">, cardPayments: boolean): Method =>
-  c.method !== "card" || cardPayments ? c.method : c.unavailable === "btc" ? "xmr" : "btc"
+export function offeredChoice(c: Pick<Checkout, "method" | "unavailable">, cardPayments: boolean): Method {
+  const offered = offeredMethods(cardPayments)
+  return offered.includes(c.method) ? c.method : offered.find((m) => m !== c.unavailable)!
+}
 
 // The review's code field, once opened, or the link that opens it, offered where the order is paid: not where the name
 // is registered for free with the tab's code, which the header takes off, nor for a name selected for a taken order. In

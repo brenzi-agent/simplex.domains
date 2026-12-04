@@ -10,7 +10,7 @@ import {
   closedBalance, type ClosedCase, closedCase, coinOf, costOf, failedAlert, failedLead, finished, supportCase, type SupportCase, initialState, type Note, type OrderEvent, type OrderKind,
   type OrderState, readToSign, reduce, refusalsOf, RETRY_MS, retryDue, REVEAL_ATTEMPTS, revealDue, revealKey, screenOf, stalledAt, unpaidOrClosed, unreadDelay, wakeAt, askAgainDue, termsAskedAgain, termsToAgree,
 } from "../screens/order.ts"
-import { offeredMethods } from "../screens/checkout.ts"
+import { offeredChoice, offeredMethods } from "../screens/checkout.ts"
 import { LIMITED_LEAD } from "../screens/hold.ts"
 import { termsToSign, ticked } from "../screens/terms.ts"
 import { CODES_ONLY, codesOnly } from "../mode.ts"
@@ -386,7 +386,7 @@ export function methodRadios(chosen: api.Method, unavailable: api.Method | undef
   // one Tab stop for the group, as a radio group has; arrows move between the methods open to choose
   const offered = offeredMethods(cardPaymentsOn())
   const open = offered.filter((other) => other !== unavailable)
-  const stop = offered.includes(chosen) ? chosen : open[0]
+  const stop = offeredChoice({ method: chosen, unavailable }, cardPaymentsOn())
   const keyed = (e: KeyboardEvent, m: api.Method) => {
     const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0
     if (e.key === "Enter" || e.key === " ") choose(m)

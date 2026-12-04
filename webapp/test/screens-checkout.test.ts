@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  awaitsCode, changeOf, codeEntry, type CheckoutEvent, type CheckoutKind, type CheckoutState, FALLBACK_METHOD, initialState, offeredMethod, offeredMethods, reduce, screenOf, stepFor,
+  awaitsCode, changeOf, codeEntry, type CheckoutEvent, type CheckoutKind, type CheckoutState, FALLBACK_METHOD, initialState, offeredChoice, offeredMethods, reduce, screenOf, stepFor,
 } from "../src/screens/checkout.ts"
 import { NO_LEAD } from "../src/screens/hold.ts"
 import type { Checkout } from "../src/session.ts"
@@ -367,11 +367,11 @@ describe("the methods offered", () => {
     expect(offeredMethods(false)).toEqual(["btc", "xmr"])
   })
   it("keep the checkout's method, and turn Card into Bitcoin without card payments, or into Monero while Bitcoin is unavailable", () => {
-    for (const method of ["card", "btc", "xmr"] as const) expect(offeredMethod(checkout({ method }), true), method).toBe(method)
-    expect(offeredMethod(checkout({ method: "btc" }), false)).toBe("btc")
-    expect(offeredMethod(checkout({ method: "xmr", unavailable: "btc" }), false)).toBe("xmr")
-    expect(offeredMethod(checkout({ method: "card" }), false)).toBe("btc")
-    expect(offeredMethod(checkout({ method: "card", unavailable: "xmr" }), false)).toBe("btc")
-    expect(offeredMethod(checkout({ method: "card", unavailable: "btc" }), false)).toBe("xmr")
+    for (const method of ["card", "btc", "xmr"] as const) expect(offeredChoice(checkout({ method }), true), method).toBe(method)
+    expect(offeredChoice(checkout({ method: "btc" }), false)).toBe("btc")
+    expect(offeredChoice(checkout({ method: "xmr", unavailable: "btc" }), false)).toBe("xmr")
+    expect(offeredChoice(checkout({ method: "card" }), false)).toBe("btc")
+    expect(offeredChoice(checkout({ method: "card", unavailable: "xmr" }), false)).toBe("btc")
+    expect(offeredChoice(checkout({ method: "card", unavailable: "btc" }), false)).toBe("xmr")
   })
 })
