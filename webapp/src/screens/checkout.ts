@@ -100,7 +100,7 @@ export function reduce(s: CheckoutState, e: CheckoutEvent): CheckoutState {
   }
 }
 
-export const METHODS: Method[] = ["card", "btc", "xmr"]
+const METHODS: Method[] = ["card", "btc", "xmr"]
 
 export const offeredMethods = (cardPayments: boolean): Method[] => cardPayments ? METHODS : METHODS.filter((m) => m !== "card")
 

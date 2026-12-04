@@ -9,7 +9,7 @@ import type { Method } from "../icons.ts"
 import type { LinkKind } from "../names.ts"
 import { RETRY_MS } from "../screens/order.ts"
 import {
-  awaitsCode, changeOf, codeEntry, type CheckoutEvent, type CheckoutKind, type CheckoutState, initialState, offeredMethod, offeredMethods, reduce, screenOf, stepFor, type WaitingOrder,
+  awaitsCode, changeOf, codeEntry, type CheckoutEvent, type CheckoutKind, type CheckoutState, initialState, offeredMethod, reduce, screenOf, stepFor, type WaitingOrder,
 } from "../screens/checkout.ts"
 import { CODES_ONLY, codesOnly } from "../mode.ts"
 import { type CheckoutStep, checkoutUrl, CODE_URL, NAMES_URL, SEARCH_URL } from "../screens/routes.ts"
@@ -22,7 +22,7 @@ import {
   asStep, type Builder, currentRoute, draw, focusOn, go, goFrom, isRedraw, isRoute, kept, keptLive, limitScreen, outcome, redirect, refresh, screen, searchLink, supportVia, whenLeaving,
 } from "./shell.ts"
 import { holdEnd, holdEnder, holdFrom, holding, holdNotice, tabHold } from "./hold.ts"
-import { methodRadios, openedInstead, orderCardOf, REFUSED_LINK, REPLACE_LINK } from "./order.ts"
+import { methodRadios, methodUnavailable, openedInstead, orderCardOf, REFUSED_LINK, REPLACE_LINK } from "./order.ts"
 import { readOrder } from "./search.ts"
 import { loadNextRouteAfresh } from "./served-mode.ts"
 import { CANT_SHOW, commitLink, communityCheck, NO_ORDERS, termsBox, termsChangedLine, termsText } from "./terms.ts"
@@ -180,8 +180,8 @@ function methodsBlock({ checkout: c, openOrder: order, sending }: CheckoutState)
   return el("section", { class: "pay-with" },
     order ? el("p", { class: "note other-order" }, "Another order is open. ",
       el("a", { class: "nowrap", href: store.invoiceUrl(order.invoiceId) }, "Open that order")) : null,
-    c.unavailable ? line("warn", "alert", `${methodName(c.unavailable)} is unavailable right now. Please choose another way to pay.`) : null,
-    methodRadios(offeredMethods(cardPaymentsOn()), c.method, c.unavailable, sending, chooseMethod))
+    c.unavailable ? line("warn", "alert", methodUnavailable(c.unavailable)) : null,
+    methodRadios(c.method, c.unavailable, sending, chooseMethod))
 }
 
 const HAVE_CODE = "have-code"

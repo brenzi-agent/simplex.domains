@@ -1,7 +1,7 @@
 // An order's page (?order=<invoice>) or a code registration's (?registration=<id>): payment, registration, and every ending.
 import * as api from "../api.ts"
 import { cardPaymentsOn, loadedSite, namesSite, readSite, saleOf } from "../config.ts"
-import { alertBox, announce, btn, codeDisplay, copyButton, el, gradName, icon, type Kid, link, nameCodeQr, nameText, refill, setAction, type Tone, waitOut } from "../dom.ts"
+import { alertBox, announce, btn, codeDisplay, copyButton, el, gradName, icon, type Kid, line, link, nameCodeQr, nameText, refill, setAction, type Tone, waitOut } from "../dom.ts"
 import * as flow from "../flow.ts"
 import { bonusDays, bonusHint, clock, dateOf, dollars, freeDays, methodName, SEP, termEnd, timeOf } from "../format.ts"
 import { methodMark } from "../icons.ts"
@@ -380,8 +380,11 @@ export function orderCardOf(o: CardOrder): HTMLElement {
       o.hint === null ? null : el("p", { class: "hint" }, o.hint)))
 }
 
-export function methodRadios(offered: api.Method[], chosen: api.Method, unavailable: api.Method | undefined, disabled: boolean, choose: (m: api.Method) => void): HTMLElement {
+export const methodUnavailable = (m: api.Method) => `${methodName(m)} is unavailable right now. Please choose another way to pay.`
+
+export function methodRadios(chosen: api.Method, unavailable: api.Method | undefined, disabled: boolean, choose: (m: api.Method) => void): HTMLElement {
   // one Tab stop for the group, as a radio group has; arrows move between the methods open to choose
+  const offered = offeredMethods(cardPaymentsOn())
   const open = offered.filter((other) => other !== unavailable)
   const stop = offered.includes(chosen) ? chosen : open[0]
   const keyed = (e: KeyboardEvent, m: api.Method) => {
@@ -426,7 +429,9 @@ function buildWaiting(s: OrderState, signal: AbortSignal): HTMLElement {
     el("div", { class: "review" },
       orderCardOf({ label: record.label, tld: readSite().tld, community: s.view!.community, links: record, years: api.termYears(s.view!.community, s.view!.years), termStart: readSite().termStart,
         total: dollars(s.view!.price), hint: null }),
-      method && el("section", { class: "pay-with" }, methodRadios(offeredMethods(cardPaymentsOn()), method, undefined, disabled, choose)),
+      method && el("section", { class: "pay-with" },
+        method === "card" && !cardPaymentsOn() ? line("warn", "alert", methodUnavailable(method)) : null,
+        methodRadios(method, undefined, disabled, choose)),
       el("div", { class: "queue" }, el("p", { class: "queue-place" }, phase.type === "waiting" ? `Your order: ${phase.place} of ${phase.waiting}` : "The invoice is being prepared"), el("p", {}, ...parts),
         el("p", { class: "lead" }, "Please keep this page open, the invoice will be shown here."))),
     actionNote(s, signal),
@@ -1063,7 +1068,7 @@ async function orderFailed(e: unknown, gen: number, record: store.OrderRecord, m
   }
   const waiting = screenOf(state) === "waiting"
   if (e instanceof api.ApiError && e.code === "provider_unavailable") {
-    return dispatch({ type: "reorder-failed", note: waiting ? warning(`${methodName(method)} is unavailable right now. Please choose another way to pay.`)
+    return dispatch({ type: "reorder-failed", note: waiting ? warning(methodUnavailable(method))
       : { tone: "warn", icon: "alert", title: `${methodName(method)} is unavailable right now`,
         text: "Please ", link: { text: "order the name again", href: searchLink(record.label), after: " to pay another way." } } })
   }
